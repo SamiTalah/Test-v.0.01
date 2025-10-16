@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Enterprise Portfolio Performance • PI Summary (Interactive)</title>
+<style>
+  :root{
+    --bg:#fff7f2; --ink:#2a1b12; --muted:#6f5c53; --card:#ffffff; --line:#ead9cf;
+    --brand:#ff7a00; --plum:#6b214e; --plum-2:#9a3a76;
+    --green:#1fb28a; --amber:#f1b84a; --red:#ff5a2a; --hold:#8b6b7a;
+    --good:#1fb28a; --bad:#ff5a2a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial}
+  header{padding:18px 22px 8px}
+  h1{margin:0;font-size:28px;color:var(--brand);font-weight:800;letter-spacing:.3px}
+  .sub{color:var(--muted);font-size:12px;margin-top:6px}
+  .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+  label{font-size:12px;color:var(--muted)}
+  select{border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);padding:8px 10px;font-size:13px}
+  .wrap{padding:0 16px 22px}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+  .chip{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 10px;font-size:12px}
+  .chip button{border:none;background:transparent;color:var(--muted);cursor:pointer}
+  .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;box-shadow:0 2px 0 #f0e2da;cursor:pointer}
+  .kpi .lbl{font-weight:700}
+  .kpi .val{font-size:26px;font-weight:900;color:var(--plum)}
+  .delta{font-size:12px}
+  .delta.good{color:var(--good)} .delta.bad{color:var(--bad)}
+  .split{height:1px;background:var(--line);margin:16px 0}
+  .grid{display:grid;grid-template-columns:1.7fr 1.1fr 1.4fr;gap:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 2px 0 #f0e2da}
+  .card h3{margin:2px 4px 10px;font-size:16px}
+  canvas{width:100%;height:280px;display:block}
+  .legend{display:flex;gap:12px;align-items:center;margin-top:8px;color:var(--muted);font-size:12px}
+  .dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:6px}
+  .list{display:flex;flex-direction:column;gap:8px;margin-top:6px;max-height:280px;overflow:auto}
+  .item{display:flex;justify-content:space-between;align-items:center;border:1px dashed var(--line);border-radius:10px;padding:8px 10px}
+  .badge{display:inline-flex;align-items:center;gap:6px}
+  .badge .dot{margin:0}
+  .fin-wrap{display:flex;gap:12px;align-items:center;justify-content:center;height:280px}
+  .bottle{width:180px;height:240px;position:relative;border:3px solid var(--plum-2);border-radius:40px;padding:12px}
+  .bottle .fill{position:absolute;left:14px;right:14px;bottom:14px;background:linear-gradient(180deg,#e7b2cf,#d87ab3);border:2px solid var(--plum-2);border-radius:20px 20px 24px 24px;transition:height .4s}
+  .fin-legend{display:flex;flex-direction:column;gap:8px;font-size:13px;color:var(--muted)}
+  .fin-row{display:flex;align-items:center;gap:8px}
+  .swatch{width:14px;height:14px;border-radius:3px;border:1px solid var(--line)}
+  .sw1{background:#d87ab3}.sw2{background:#f3d5e6}
+  .emph{font-weight:800;color:var(--plum)}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+  .btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 10px;font-size:12px;cursor:pointer}
+  .btn.primary{background:#ffd8b4;border-color:#ffc38a}
+  .timestamp{margin-left:auto;color:var(--muted);font-size:12px}
+  .detail{font-size:13px}
+  .pill{border:1px solid var(--line);border-radius:999px;padding:2px 8px;font-size:11px;color:var(--muted)}
+  @media (max-width:1300px){
+    .kpis{grid-template-columns:repeat(2,1fr)}
+    .grid{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Enterprise Portfolio Performance — <span id="piTitle">PI3</span> Summary</h1>
+    <div class="sub">Dynamic dashboard with KPIs, status distribution, changes, and financials. Click any bar/card to filter. Comparator shows deltas.</div>
+    <div class="bar">
+      <label for="piSel">PI</label>
+      <select id="piSel"><option>PI1</option><option>PI2</option><option selected>PI3</option></select>
+      <label for="yearSel">Year</label>
+      <select id="yearSel"><option>2024</option><option selected>2025</option><option>2026</option></select>
+      <label for="cmpSel">Compare to</label>
+      <select id="cmpSel"><option>PI2</option><option>PI1</option><option>Same PI last year</option></select>
+    </div>
+    <div class="chips" id="chips"></div>
+  </header>
+
+  <div class="wrap" id="capture">
+    <div class="kpis">
+      <div class="kpi" data-kpi="eeClosed" tabindex="0" aria-label="Enterprise Epics Closed"><div class="lbl">Enterprise Epics Closed</div><div class="val" id="k1">0</div><div class="delta" id="k1d"></div></div>
+      <div class="kpi" data-kpi="peClosed" tabindex="0" aria-label="Portfolio Epics Closed"><div class="lbl">Portfolio Epics Closed</div><div class="val" id="k2">8</div><div class="delta" id="k2d"></div></div>
+      <div class="kpi" data-kpi="progClosed" tabindex="0" aria-label="Program Epics Closed"><div class="lbl">Program Epics Closed</div><div class="val" id="k3">25</div><div class="delta" id="k3d"></div></div>
+      <div class="kpi" data-kpi="invClosed" tabindex="0" aria-label="Investment Opportunities Closed"><div class="lbl">Investment Opportunities Closed</div><div class="val" id="k4">21</div><div class="delta" id="k4d"></div></div>
+      <div class="kpi" data-kpi="featClosed" tabindex="0" aria-label="Features Closed"><div class="lbl">Features Closed</div><div class="val" id="k5">519</div><div class="delta" id="k5d"></div></div>
+    </div>
+
+    <div class="split"></div>
+
+    <div class="grid">
+      <div class="card">
+        <div style="display:flex;align-items:center;gap:8px;justify-content:space-between">
+          <h3>Enterprise Epic Status</h3>
+          <div class="toolbar">
+            <button id="pngBtn" class="btn">Export chart PNG</button>
+            <button id="csvBtn" class="btn">Export filtered CSV</button>
+          </div>
+        </div>
+        <canvas id="statusChart" width="760" height="280" aria-label="Status distribution chart"></canvas>
+        <div class="legend">
+          <span><span class="dot" style="background:var(--green)"></span> On track</span>
+          <span><span class="dot" style="background:var(--amber)"></span> At risk</span>
+          <span><span class="dot" style="background:var(--red)"></span> Not on track</span>
+          <span><span class="dot" style="background:var(--hold)"></span> On hold</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Enterprise Epic Financials <span style="font-weight:400;color:var(--muted);font-size:12px">(to end of month)</span></h3>
+        <div class="fin-wrap">
+          <div class="bottle" aria-label="Budget bottle">
+            <div class="fill" id="bottleFill" style="height:60%"></div>
+          </div>
+          <div class="fin-legend">
+            <div class="fin-row"><span class="swatch sw1"></span> <span>Actual YTD:</span> <span class="emph" id="actualTxt">~1.3 bSEK</span></div>
+            <div class="fin-row"><span class="swatch sw2"></span> <span>Budget remaining:</span> <span class="emph" id="remainTxt">~0.8 bSEK</span></div>
+            <div class="fin-row"><span>Total Budget:</span> <span class="emph" id="totalTxt">~2.1 bSEK</span></div>
+            <div class="fin-row"><span>Run-rate vs time:</span> <span id="runTxt" class="emph">—</span></div>
+          </div>
+        </div>
+        <div class="timestamp" id="ts"></div>
+      </div>
+
+      <div class="card detail">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <h3>Details</h3>
+          <button id="narrBtn" class="btn primary">Copy insight</button>
+        </div>
+        <div class="list" id="detailList"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+// --- Mock raw epics with status by PI for detail list and rollups ---
+const RAW = [
+  { epic:'OCTOPUS', portfolio:'Channels', tier:1, PI1:'risk', PI2:'risk', PI3:'on' },
+  { epic:'CONCEPTS & OFFERINGS', portfolio:'Channels', tier:1, PI1:'risk', PI2:'risk', PI3:'risk' },
+  { epic:'RESIL. NETWORK TRANSF.', portfolio:'Group Shared Technologies', tier:1, PI1:'risk', PI2:'off', PI3:'off' },
+  { epic:'SI6 ADVISORY SERVICES', portfolio:'Savings', tier:1, PI1:'on', PI2:'risk', PI3:'on' },
+  { epic:'LOAN MOD. & EIR', portfolio:'CFO', tier:1, PI1:'risk', PI2:'on', PI3:'on' },
+  { epic:'ACC & REPORTING TRANSF', portfolio:'CFO', tier:1, PI1:'off', PI2:'off', PI3:'off' },
+  { epic:'IRB Overhaul', portfolio:'Risk', tier:0, PI1:'on', PI2:'on', PI3:'risk' },
+  { epic:'IPR Regulation', portfolio:'Payments', tier:0, PI1:'risk', PI2:'risk', PI3:'risk' },
+  { epic:'Atlas Decommission', portfolio:'Trading', tier:0, PI1:'on', PI2:'on', PI3:'on' },
+  { epic:'Data Personalization', portfolio:'Channels', tier:1, PI1:'hold', PI2:'hold', PI3:'hold' },
+  { epic:'E2E Lending Retail', portfolio:'Lending', tier:1, PI1:'on', PI2:'on', PI3:'off' },
+];
+
+// --- Pre-canned snapshots for KPIs/Finance/Status ---
+const SNAP = {
+  '2024': { 'PI1': {kpis:[0,2,5,2,80], status:{on:10,risk:12,off:3,hold:2}, finances:{actual:0.6,remain:1.4}, generatedAt:'2024-08-31'},
+            'PI2': {kpis:[0,4,9,7,160], status:{on:12,risk:18,off:3,hold:2}, finances:{actual:0.9,remain:1.2}, generatedAt:'2024-08-31'},
+            'PI3': {kpis:[0,5,12,9,240], status:{on:11,risk:20,off:4,hold:2}, finances:{actual:1.1,remain:1.0}, generatedAt:'2024-08-31'} },
+  '2025': { 'PI1': {kpis:[1,4,12,8,210], status:{on:14,risk:21,off:4,hold:3}, finances:{actual:1.1,remain:0.9}, generatedAt:'2025-08-31'},
+            'PI2': {kpis:[0,6,18,12,360], status:{on:13,risk:17,off:2,hold:4}, finances:{actual:1.2,remain:0.85}, generatedAt:'2025-08-31'},
+            'PI3': {kpis:[0,8,25,21,519], status:{on:13,risk:13,off:8,hold:4}, finances:{actual:1.3,remain:0.8}, generatedAt:'2025-08-31'} },
+};
+
+const COLORS = {on:'#1fb28a', risk:'#f1b84a', off:'#ff5a2a', hold:'#8b6b7a'};
+
+// --- Elements ---
+const piSel=document.getElementById('piSel');
+const yearSel=document.getElementById('yearSel');
+const cmpSel=document.getElementById('cmpSel');
+const piTitle=document.getElementById('piTitle');
+const kEls=[document.getElementById('k1'),document.getElementById('k2'),document.getElementById('k3'),document.getElementById('k4'),document.getElementById('k5')];
+const kdEls=[document.getElementById('k1d'),document.getElementById('k2d'),document.getElementById('k3d'),document.getElementById('k4d'),document.getElementById('k5d')];
+const bottleFill=document.getElementById('bottleFill');
+const actualTxt=document.getElementById('actualTxt');
+const remainTxt=document.getElementById('remainTxt');
+const totalTxt=document.getElementById('totalTxt');
+const runTxt=document.getElementById('runTxt');
+const changesList=document.getElementById('detailList');
+const statusCanvas = document.getElementById('statusChart');
+const chips = document.getElementById('chips');
+const ts = document.getElementById('ts');
+
+// --- State ---
+const state = { filters: { status:null }, comparator:'PI2' };
+
+// --- Utils ---
+function pctDelta(now, prev){
+  if (prev===0) return now===0 ? 0 : 100;
+  return ((now - prev) / prev) * 100;
+}
+function fmtDelta(x){ const s = (x>=0?'+':'') + Math.round(x) + '%'; return s; }
+function setDeltaEl(el, v){ el.textContent = fmtDelta(v) + (v>=0?' ▲':' ▼'); el.className='delta ' + (v>=0?'good':'bad'); }
+function filterRaw(){
+  const pi = piSel.value;
+  const st = state.filters.status;
+  let items = RAW.map(r=> ({...r, status:r[pi]}));
+  if (st) items = items.filter(r => r.status===st);
+  return items;
+}
+function updateChips(){
+  chips.innerHTML='';
+  if (state.filters.status){
+    const c=document.createElement('span'); c.className='chip';
+    c.innerHTML=`Status: <b style="text-transform:capitalize">${state.filters.status}</b> <button aria-label="clear">✕</button>`;
+    c.querySelector('button').onclick = ()=>{ state.filters.status=null; render(); };
+    chips.appendChild(c);
+  }
+}
+// --- Chart with mini trends ---
+function drawStatus(){
+  const ctx = statusCanvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  statusCanvas.width = statusCanvas.clientWidth * dpr;
+  statusCanvas.height = statusCanvas.clientHeight * dpr;
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.scale(dpr,dpr);
+  ctx.clearRect(0,0,statusCanvas.clientWidth,statusCanvas.clientHeight);
+
+  const pi = piSel.value, year = yearSel.value;
+  const snapNow = SNAP[year][pi].status;
+  // Trends: previous 2 PIs (if exist in same year)
+  const prevs = ['PI1','PI2','PI3'].filter(p=>p!==pi);
+  const order = ['on','risk','off','hold'];
+  const cats = ['On track','At risk','Not on track','On hold'];
+  const colors = [COLORS.on, COLORS.risk, COLORS.off, COLORS.hold];
+
+  const W = statusCanvas.clientWidth, H = statusCanvas.clientHeight;
+  const pad = {t:14,r:12,b:44,l:36};
+  const plotW = W - pad.l - pad.r;
+  const plotH = H - pad.t - pad.b;
+  const groupW = plotW / order.length;
+  const maxVal = Math.max(...order.map(k=> snapNow[k])) || 1;
+  const barW = Math.min(48, groupW*0.5);
+
+  ctx.font="12px ui-sans-serif, system-ui"; ctx.textAlign="center";
+
+  order.forEach((k,i)=>{
+    const x0 = pad.l + i*groupW + groupW/2;
+    const val = snapNow[k];
+    const h = Math.max(2, (val/maxVal) * (plotH - 22));
+    // grid line
+    ctx.strokeStyle="#ead9cf"; ctx.beginPath(); ctx.moveTo(x0, pad.t); ctx.lineTo(x0, pad.t+plotH); ctx.stroke();
+    // main bar
+    ctx.fillStyle = colors[i];
+    const x = x0 - barW/2, y = pad.t + plotH - h;
+    ctx.fillRect(x, y, barW, h);
+    // label
+    ctx.fillStyle="#2a1b12"; ctx.font="bold 14px ui-sans-serif, system-ui"; ctx.fillText(String(val), x0, y-6);
+    ctx.fillStyle="#6f5c53"; ctx.font="12px ui-sans-serif, system-ui"; ctx.fillText(cats[i], x0, pad.t+plotH+16);
+
+    // mini trend (two tiny bars underneath label)
+    const minis = [];
+    const piOrder = ['PI1','PI2','PI3'];
+    piOrder.forEach(p=>{ if (SNAP[year][p]) minis.push(SNAP[year][p].status[k]); });
+    const miniMax = Math.max(...minis,1);
+    const mW = 8, gap=4; let mx = x0 - (mW*3 + gap*2)/2; const my = pad.t+plotH+22;
+    minis.forEach((mv,idx)=>{
+      const mh = Math.max(2, (mv/miniMax)*12);
+      ctx.fillStyle = idx===piOrder.indexOf(pi)? '#2a1b12' : '#c8aea1';
+      ctx.fillRect(mx, my+12-mh, mW, mh);
+      mx += mW+gap;
+    });
+
+    // hitbox for click-to-filter
+    statusCanvas.addEventListener('click', (ev)=>{
+      const rect = statusCanvas.getBoundingClientRect();
+      const ex = ev.clientX - rect.left, ey = ev.clientY - rect.top;
+      if (ex>=x && ex<=x+barW && ey>=y && ey<=y+h){
+        state.filters.status = k; render();
+      }
+    }, {once:true});
+  });
+}
+
+// --- Changes/Details list ---
+function renderDetails(){
+  const items = filterRaw();
+  changesList.innerHTML='';
+  if (!items.length){ changesList.innerHTML = '<div class="sub">No items in current filter.</div>'; return; }
+  items.forEach(it=>{
+    const row=document.createElement('div'); row.className='item';
+    row.innerHTML = `<div>
+        <div style="font-weight:700">${it.epic}</div>
+        <div class="sub" style="font-size:11px"><span class="pill">${it.portfolio}</span> • <span class="pill">Tier ${it.tier}</span></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <span class="dot" style="background:${COLORS[it[prevPi(piSel.value)]]}" title="Prev PI"></span>
+        <span style="color:var(--muted);font-size:12px">→</span>
+        <span class="dot" style="background:${COLORS[it[piSel.value]]}" title="Current"></span>
+      </div>`;
+    changesList.appendChild(row);
+  });
+}
+
+// --- Finance bottle + run-rate ---
+function renderFinance(fin){
+  const total = fin.actual + fin.remain;
+  const pct = Math.min(1, Math.max(0, fin.actual/ total));
+  const usableHeight = 200;
+  bottleFill.style.height = Math.round(pct*usableHeight) + "px";
+  actualTxt.textContent = "~" + fin.actual.toFixed(1) + " bSEK";
+  remainTxt.textContent = "~" + fin.remain.toFixed(1) + " bSEK";
+  totalTxt.textContent = "~" + total.toFixed(1) + " bSEK";
+  // Run-rate vs elapsed time (assume PI3 ≈ 75% of year elapsed)
+  const pi = piSel.value;
+  const elapsed = pi==='PI1'? 0.25 : (pi==='PI2'? 0.50 : 0.75);
+  const expected = elapsed;
+  const actualPct = pct;
+  const rr = (fin.actual/ total) / expected;
+  runTxt.textContent = (rr*100).toFixed(0) + '% of expected run-rate';
+  runTxt.style.color = rr<=1 ? 'var(--good)' : 'var(--bad)';
+}
+
+// --- KPIs + deltas ---
+function renderKPIs(now, comp){
+  const [a,b,c,d,e] = now.kpis, pv = comp.kpis;
+  [a,b,c,d,e].forEach((v,i)=> kEls[i].textContent = String(v));
+  const deltas = [a,b,c,d,e].map((v,i)=> pctDelta(v, pv[i]));
+  deltas.forEach((d,i)=> setDeltaEl(kdEls[i], d));
+}
+
+// --- Narrative generator ---
+function generateNarrative(now, comp){
+  const sNow = now.status, sPrev = comp.status;
+  const riskDelta = sNow.risk - sPrev.risk;
+  const onDelta = sNow.on - sPrev.on;
+  const offDelta = sNow.off - sPrev.off;
+  const finNow = now.finances, finPrev = comp.finances;
+  const burnDelta = (finNow.actual/(finNow.actual+finNow.remain)) - (finPrev.actual/(finPrev.actual+finPrev.remain));
+
+  const sign = (x)=> x>0? 'increased' : (x<0? 'decreased' : 'held steady');
+  const abs = (x)=> Math.abs(x);
+
+  const short = `At-risk changed by ${riskDelta>=0?'+':''}${riskDelta}, on-track ${sign(onDelta)} (${onDelta>=0?'+':''}${onDelta}), not-on-track ${sign(offDelta)} (${offDelta>=0?'+':''}${offDelta}). Budget burn ${burnDelta>=0? 'up':'down'} ${(Math.abs(burnDelta)*100).toFixed(0)}pp.`;
+  const mid = `Compared to comparator, on-track moved ${onDelta>=0? 'up':'down'} by ${abs(onDelta)}, at-risk ${sign(riskDelta)} by ${abs(riskDelta)}, and not-on-track ${sign(offDelta)} by ${abs(offDelta)}. Financially, actual YTD is ~${finNow.actual.toFixed(1)} bSEK with ~${finNow.remain.toFixed(1)} bSEK remaining; burn rate shifted ${(burnDelta*100).toFixed(0)} percentage points.`;
+  const long = `Enterprise portfolio performance shows ${sNow.on} on-track, ${sNow.risk} at-risk, ${sNow.off} not-on-track, and ${sNow.hold} on hold. Versus comparator, on-track ${sign(onDelta)} by ${abs(onDelta)} and at-risk ${sign(riskDelta)} by ${abs(riskDelta)}. Not-on-track ${sign(offDelta)} by ${abs(offDelta)}. Financials indicate total budget of ~${(finNow.actual+finNow.remain).toFixed(1)} bSEK, with ~${finNow.actual.toFixed(1)} bSEK spent YTD; burn delta vs comparator ${(burnDelta*100).toFixed(0)}pp.`;
+  return {short, mid, long};
+}
+function copyNarrative(texts){
+  const blob = new Blob([`SHORT:\n${texts.short}\n\nMID:\n${texts.mid}\n\nLONG:\n${texts.long}\n`], {type:'text/plain'});
+  const a = document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='narrative.txt'; a.click();
+}
+
+// --- Helpers ---
+function prevPi(pi){ return pi==='PI3'?'PI2':(pi==='PI2'?'PI1':'PI1'); }
+function getComparator(year, pi, choice){
+  if (choice==='Same PI last year'){
+    const prevYear = String(Number(year)-1);
+    return SNAP[prevYear]?.[pi] || SNAP[year][prevPi(pi)];
+  }
+  return SNAP[year][choice];
+}
+function updateURL(){
+  const params = new URLSearchParams(location.search);
+  params.set('year', yearSel.value);
+  params.set('pi', piSel.value);
+  if (state.filters.status) params.set('status', state.filters.status); else params.delete('status');
+  history.replaceState({}, '', location.pathname + '?' + params.toString());
+}
+function loadFromURL(){
+  const params = new URLSearchParams(location.search);
+  if (params.get('year')) yearSel.value = params.get('year');
+  if (params.get('pi')) piSel.value = params.get('pi');
+  if (params.get('status')) state.filters.status = params.get('status');
+}
+
+// --- CSV export ---
+function exportCSV(){
+  const items = filterRaw();
+  const header = ['Epic','Portfolio','Tier','Status'];
+  const rows = items.map(i => [i.epic, i.portfolio, i.tier, i[piSel.value]]);
+  let csv = header.join(';') + '\n' + rows.map(r=> r.map(x=> String(x).replaceAll(';',',')).join(';')).join('\n');
+  const blob = new Blob(['\ufeff' + csv], {type:'text/csv;charset=utf-8;'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'filtered_items.csv'; a.click();
+}
+
+// --- PNG export (chart only) ---
+function exportChartPNG(){
+  const a = document.createElement('a');
+  a.href = statusCanvas.toDataURL('image/png');
+  a.download = 'status_chart.png'; a.click();
+}
+
+// --- Render ---
+function render(){
+  const yr = yearSel.value, pi = piSel.value, cmp = cmpSel.value;
+  const now = SNAP[yr][pi];
+  const comp = getComparator(yr, pi, cmp);
+
+  piTitle.textContent = pi;
+  renderKPIs(now, comp);
+  drawStatus();
+  renderDetails();
+  renderFinance(now.finances);
+  updateChips();
+  ts.textContent = 'Data as of ' + now.generatedAt;
+  updateURL();
+}
+
+// Events
+piSel.addEventListener('change', ()=>{ state.filters.status=null; render(); });
+yearSel.addEventListener('change', ()=>{ state.filters.status=null; render(); });
+cmpSel.addEventListener('change', render);
+document.getElementById('narrBtn').addEventListener('click', ()=>{
+  const yr = yearSel.value, pi = piSel.value, cmp = cmpSel.value;
+  const now = SNAP[yr][pi], comp = getComparator(yr, pi, cmp);
+  copyNarrative(generateNarrative(now, comp));
+});
+document.getElementById('csvBtn').addEventListener('click', exportCSV);
+document.getElementById('pngBtn').addEventListener('click', exportChartPNG);
+
+// KPI click → quick filter to "on/risk/off/hold" via mapping (just demo: k2 toggles risk)
+document.querySelectorAll('.kpi').forEach(card=>{
+  card.addEventListener('click', ()=>{
+    // map demo: features card toggles 'off', portfolio epics toggles 'risk', program toggles 'on'
+    const k = card.getAttribute('data-kpi');
+    const map = {progClosed:'on', peClosed:'risk', featClosed:'off'};
+    const st = map[k];
+    if (st){ state.filters.status = state.filters.status===st? null : st; render(); }
+  });
+  card.addEventListener('keydown', (e)=> { if (e.key==='Enter' || e.key===' ') { e.preventDefault(); card.click(); } });
+});
+
+// Init
+loadFromURL();
+render();
+</script>
+</body>
+</html>
